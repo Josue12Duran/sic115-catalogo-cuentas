@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Sistema Contable Interno</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (Excel export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body { background-color:#f8fafc; }
+    .card { background:white; border-radius:0.75rem; box-shadow:0 10px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1); }
+    .menu-btn-active { background-color:#1e3a8a; color:#fff; }
+    .badge { font-size:0.7rem; padding:2px 8px; border-radius:9999px; font-weight:500; }
+    .badge-activo { background:#dbeafe; color:#1e3a8a; }
+    .badge-pasivo { background:#fee2e2; color:#991b1b; }
+    .badge-patrimonio { background:#ecfdf5; color:#065f46; }
+    .hidden { display:none; }
+    table thead { background:#1e40af; color:#fff; font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; }
+  </style>
+</head>
+<body class="text-gray-800">
+
+  <!-- =================== NAVBAR =================== -->
+  <header class="bg-indigo-900 text-white px-4 py-3 shadow flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+    <div class="flex items-center flex-wrap gap-2">
+      <div class="bg-white/10 text-white rounded-lg px-2 py-1 text-[10px] font-semibold">Sistema Contable Interno</div>
+      <div class="font-semibold md:text-base text-sm">Catálogo · Asientos · Reportes</div>
+    </div>
+
+    <nav class="flex flex-wrap gap-2 text-[11px] md:text-xs font-medium">
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-catalogo">Catálogo</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-asientos">Nuevo Asiento</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-diario">Libro Diario</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-mayor">Libro Mayor</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-resultados">Estado Resultados</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-balance">Balance General</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-periodos">Periodos</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-usuarios">Usuarios</button>
+      <button class="menu-btn bg-white/10 hover:bg-white/20 rounded px-2 py-1" data-target="view-auditoria">Bitácora</button>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 space-y-8">
+
+    <!-- ============ VISTA: CATALOGO DE CUENTAS ============ -->
+    <section id="view-catalogo" class="card p-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Catálogo de Cuentas Contables</h2>
+          <p class="text-sm text-gray-600">Alta / edición de cuentas. Aquí vive tu plan contable.</p>
+        </div>
+        <div class="flex flex-col md:items-end gap-2">
+          <input id="buscarCuentaInput"
+                 class="border rounded px-2 py-1 text-sm w-48"
+                 placeholder="Buscar código / nombre" />
+          <button id="btnNuevaCuenta"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+            + Nueva Cuenta
+          </button>
+        </div>
+      </div>
+
+      <!-- tabla cuentas -->
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm" id="tablaCuentas">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">Código</th>
+              <th class="px-3 py-2 text-left">Nombre</th>
+              <th class="px-3 py-2 text-left">Tipo</th>
+              <th class="px-3 py-2 text-left">Subgrupo</th>
+              <th class="px-3 py-2 text-left">Estado</th>
+              <th class="px-3 py-2 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="cuentasBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- formulario crear/editar cuenta -->
+      <div id="formCuentaWrapper" class="mt-6 card p-4 border border-indigo-100 hidden">
+        <h3 class="text-sm font-semibold text-gray-800 mb-2" id="formCuentaTitulo">Nueva Cuenta</h3>
+        <form id="formCuenta" class="grid md:grid-cols-3 gap-4 text-sm">
+          <input type="hidden" id="cuentaId" />
+
+          <div>
+            <label class="text-xs text-gray-600 font-medium">Código</label>
+            <input id="cuentaCodigo" class="border rounded px-2 py-1 w-full text-sm" required />
+          </div>
+
+          <div>
+            <label class="text-xs text-gray-600 font-medium">Nombre</label>
+            <input id="cuentaNombre" class="border rounded px-2 py-1 w-full text-sm" required />
+          </div>
+
+          <div>
+            <label class="text-xs text-gray-600 font-medium">Tipo</label>
+            <select id="cuentaTipo" class="border rounded px-2 py-1 w-full text-sm" required>
+              <option value="ACTIVO">ACTIVO</option>
+              <option value="PASIVO">PASIVO</option>
+              <option value="PATRIMONIO">PATRIMONIO</option>
+              <option value="INGRESO">INGRESO</option>
+              <option value="COSTO">COSTO</option>
+              <option value="GASTO">GASTO</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="text-xs text-gray-600 font-medium">Subgrupo</label>
+            <input id="cuentaSubgrupo" class="border rounded px-2 py-1 w-full text-sm" placeholder="Activo Corriente, etc." />
+          </div>
+
+          <div>
+            <label class="text-xs text-gray-600 font-medium">Estado</label>
+            <select id="cuentaEstado" class="border rounded px-2 py-1 w-full text-sm">
+              <option value="ACTIVA">ACTIVA</option>
+              <option value="INACTIVA">INACTIVA</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-3">
+            <label class="text-xs text-gray-600 font-medium">Descripción</label>
+            <textarea id="cuentaDesc" class="border rounded px-2 py-1 w-full text-sm" rows="2"></textarea>
+          </div>
+
+          <div class="md:col-span-3 flex flex-wrap gap-2 justify-end">
+            <button type="submit"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+              Guardar
+            </button>
+            <button type="button" id="btnCancelarCuenta"
+              class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+
+    <!-- ============ VISTA: NUEVO ASIENTO ============ -->
+    <section id="view-asientos" class="card p-4 hidden">
+      <h2 class="text-lg font-semibold text-gray-900 mb-2">Nuevo Asiento Contable</h2>
+      <p class="text-sm text-gray-600 mb-4">
+        Registra un asiento con múltiples líneas (Debe / Haber). Debe = Haber obligatorio.
+      </p>
+
+      <form id="formAsiento" class="grid md:grid-cols-4 gap-4 text-sm mb-6">
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Fecha</label>
+          <input id="asientoFecha" type="date" class="border rounded px-2 py-1 w-full text-sm" required />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="text-xs text-gray-600 font-medium">Descripción</label>
+          <input id="asientoDesc" class="border rounded px-2 py-1 w-full text-sm" placeholder="Ej: Venta contado mercancía" required />
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Periodo (ID)</label>
+          <input id="asientoPeriodoId" class="border rounded px-2 py-1 w-full text-sm" placeholder="1" required />
+        </div>
+
+        <div class="md:col-span-4">
+          <div class="flex justify-between items-center">
+            <div class="text-xs font-semibold text-gray-700">Líneas del asiento</div>
+            <button type="button" id="btnAgregarLinea"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-medium px-3 py-1.5 rounded shadow">
+              + Agregar línea
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border rounded-lg mt-2">
+            <table class="min-w-full text-[11px] md:text-xs" id="tablaLineasAsiento">
+              <thead class="bg-indigo-900 text-white uppercase tracking-wide">
+                <tr>
+                  <th class="px-2 py-2 text-left">Cuenta</th>
+                  <th class="px-2 py-2 text-left">Detalle</th>
+                  <th class="px-2 py-2 text-right">Débito</th>
+                  <th class="px-2 py-2 text-right">Crédito</th>
+                  <th class="px-2 py-2 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="lineasAsientoBody" class="bg-white divide-y divide-gray-200">
+              </tbody>
+              <tfoot class="bg-gray-50 font-semibold text-[11px]">
+                <tr>
+                  <td class="px-2 py-2 text-right" colspan="2">TOTAL</td>
+                  <td class="px-2 py-2 text-right" id="totalDebito">0.00</td>
+                  <td class="px-2 py-2 text-right" id="totalCredito">0.00</td>
+                  <td class="px-2 py-2 text-right"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="md:col-span-4 flex flex-wrap gap-2 justify-end">
+          <button type="submit"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+            Guardar Asiento
+          </button>
+          <button type="button" id="btnLimpiarAsiento"
+            class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+            Limpiar
+          </button>
+        </div>
+      </form>
+    </section>
+
+
+    <!-- ============ VISTA: LIBRO DIARIO ============ -->
+    <section id="view-diario" class="card p-4 hidden">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Libro Diario</h2>
+          <p class="text-sm text-gray-600">Filtra asientos por fecha y descarga en Excel.</p>
+        </div>
+        <div class="flex flex-col md:items-end gap-2 text-xs">
+          <div class="flex flex-wrap gap-2">
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Desde</label>
+              <input id="diarioDesde" type="date" class="border rounded px-2 py-1 text-sm w-36" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Hasta</label>
+              <input id="diarioHasta" type="date" class="border rounded px-2 py-1 text-sm w-36" />
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnFiltrarDiario"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+              Consultar
+            </button>
+            <button id="btnExportarDiario"
+              class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+              Descargar Excel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left"># Asiento</th>
+              <th class="px-3 py-2 text-left">Fecha</th>
+              <th class="px-3 py-2 text-left">Descripción</th>
+              <th class="px-3 py-2 text-right">Débito</th>
+              <th class="px-3 py-2 text-right">Crédito</th>
+              <th class="px-3 py-2 text-right">Detalle</th>
+            </tr>
+          </thead>
+          <tbody id="diarioBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ============ VISTA: LIBRO MAYOR ============ -->
+    <section id="view-mayor" class="card p-4 hidden">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Libro Mayor</h2>
+          <p class="text-sm text-gray-600">
+            Movimientos y saldo acumulado de una cuenta contable.
+          </p>
+        </div>
+
+        <div class="flex flex-col md:items-end gap-2 text-xs">
+          <div class="flex flex-wrap items-end gap-2">
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Cuenta</label>
+              <select id="mayorCuentaId"
+                      class="border rounded px-2 py-1 text-sm w-48">
+                <option value="">Seleccione cuenta...</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Desde</label>
+              <input id="mayorDesde" type="date"
+                    class="border rounded px-2 py-1 text-sm w-32" />
+            </div>
+
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Hasta</label>
+              <input id="mayorHasta" type="date"
+                    class="border rounded px-2 py-1 text-sm w-32" />
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnFiltrarMayor"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+              Consultar
+            </button>
+            <button id="btnExportarMayor"
+              class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+              Descargar Excel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">Fecha</th>
+              <th class="px-3 py-2 text-left">Asiento</th>
+              <th class="px-3 py-2 text-left">Detalle línea</th>
+              <th class="px-3 py-2 text-right">Débito</th>
+              <th class="px-3 py-2 text-right">Crédito</th>
+              <th class="px-3 py-2 text-right">Saldo Acum.</th>
+              <th class="px-3 py-2 text-right">Detalle</th>
+            </tr>
+          </thead>
+          <tbody id="mayorBody"
+                class="bg-white divide-y divide-gray-200 text-xs md:text-sm">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ============ VISTA: ESTADO DE RESULTADOS ============ -->
+    <section id="view-resultados" class="card p-4 hidden">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Estado de Resultados</h2>
+          <p class="text-sm text-gray-600">
+            Muestra ingresos, costos, gastos y utilidad neta en un periodo.
+          </p>
+        </div>
+
+        <div class="flex flex-col md:items-end gap-2 text-xs">
+          <div class="flex flex-wrap gap-2">
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Desde</label>
+              <input id="erDesde" type="date" class="border rounded px-2 py-1 text-sm w-32" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Hasta</label>
+              <input id="erHasta" type="date" class="border rounded px-2 py-1 text-sm w-32" />
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnCalcularResultados"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+              Calcular
+            </button>
+            <button id="btnExportarResultados"
+              class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+              Descargar Excel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4 mb-4 text-xs">
+        <div class="card p-3 border border-indigo-100">
+          <div class="text-[11px] font-semibold text-gray-600 uppercase">Ingresos Totales</div>
+          <div id="erIngresos" class="text-xl font-bold text-gray-900">0.00</div>
+        </div>
+        <div class="card p-3 border border-indigo-100">
+          <div class="text-[11px] font-semibold text-gray-600 uppercase">Costos + Gastos</div>
+          <div id="erEgresos" class="text-xl font-bold text-gray-900">0.00</div>
+        </div>
+        <div class="card p-3 border border-indigo-100 md:col-span-2">
+          <div class="text-[11px] font-semibold text-gray-600 uppercase">Utilidad Neta del Periodo</div>
+          <div id="erUtilidad" class="text-2xl font-bold text-emerald-600">0.00</div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm" id="tablaER">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">Concepto</th>
+              <th class="px-3 py-2 text-right">Monto (USD)</th>
+            </tr>
+          </thead>
+          <tbody id="erBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm"></tbody>
+          <tfoot id="erTotales" class="bg-gray-50 text-xs font-semibold"></tfoot>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ============ VISTA: BALANCE GENERAL ============ -->
+    <section id="view-balance" class="card p-4 hidden">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Balance General</h2>
+          <p class="text-sm text-gray-600">
+            Saldos acumulados por cuenta. Debe cuadrar Activo = Pasivo + Patrimonio.
+          </p>
+        </div>
+
+        <div class="flex flex-col md:items-end gap-2 text-xs">
+          <div class="flex flex-wrap gap-2">
+            <div>
+              <label class="text-[11px] text-gray-600 font-medium">Fecha de corte</label>
+              <input id="balanceFechaCorte" type="date"
+                    class="border rounded px-2 py-1 text-sm w-36" />
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnCalcularBalance"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+              Calcular
+            </button>
+            <button id="btnExportarBalance"
+              class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+              Descargar Excel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-4 mb-4 text-xs">
+        <div class="card p-3 border border-indigo-100">
+          <div class="text-[11px] font-semibold text-gray-600 uppercase">Total Activo</div>
+          <div id="balTotalActivo" class="text-xl font-bold text-gray-900">0.00</div>
+        </div>
+        <div class="card p-3 border border-indigo-100">
+          <div class="text-[11px] font-semibold text-gray-600 uppercase">Total Pasivo</div>
+          <div id="balTotalPasivo" class="text-xl font-bold text-gray-900">0.00</div>
+        </div>
+        <div class="card p-3 border border-indigo-100">
+          <div class="text-[11px] font-semibold text-gray-600 uppercase">Total Patrimonio</div>
+          <div id="balTotalPatrimonio" class="text-xl font-bold text-gray-900">0.00</div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm" id="tablaBalance">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">Código</th>
+              <th class="px-3 py-2 text-left">Cuenta</th>
+              <th class="px-3 py-2 text-left">Clasificación</th>
+              <th class="px-3 py-2 text-right">Saldo</th>
+            </tr>
+          </thead>
+          <tbody id="balanceBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm"></tbody>
+          <tfoot id="balanceTotales" class="bg-gray-50 text-xs font-semibold"></tfoot>
+        </table>
+      </div>
+
+    </section>
+
+
+    <!-- ============ VISTA: PERIODOS CONTABLES ============ -->
+    <section id="view-periodos" class="card p-4 hidden">
+      <h2 class="text-lg font-semibold text-gray-900 mb-2">Períodos Contables</h2>
+      <p class="text-sm text-gray-600 mb-4">
+        Control de apertura y cierre contable mensual.
+      </p>
+
+      <form id="formPeriodo" class="grid md:grid-cols-4 gap-4 text-sm mb-6">
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Año</label>
+          <input id="periodoAnio" type="number" class="border rounded px-2 py-1 w-full text-sm" placeholder="2025" />
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Mes (1-12)</label>
+          <input id="periodoMes" type="number" class="border rounded px-2 py-1 w-full text-sm" placeholder="10" />
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Estado</label>
+          <select id="periodoEstado" class="border rounded px-2 py-1 w-full text-sm">
+            <option value="ABIERTO">ABIERTO</option>
+            <option value="CERRADO">CERRADO</option>
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          <button id="btnGuardarPeriodo" type="button"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+            Guardar Período
+          </button>
+        </div>
+      </form>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">ID</th>
+              <th class="px-3 py-2 text-left">Año</th>
+              <th class="px-3 py-2 text-left">Mes</th>
+              <th class="px-3 py-2 text-left">Estado</th>
+              <th class="px-3 py-2 text-left">Cerrado En</th>
+              <th class="px-3 py-2 text-left">Cerrado Por</th>
+            </tr>
+          </thead>
+          <tbody id="periodosBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ============ VISTA: USUARIOS ============ -->
+    <section id="view-usuarios" class="card p-4 hidden">
+      <h2 class="text-lg font-semibold text-gray-900 mb-2">Usuarios del Sistema</h2>
+      <p class="text-sm text-gray-600 mb-4">
+        Quién puede operar el sistema contable.
+      </p>
+
+      <form id="formUsuario" class="grid md:grid-cols-4 gap-4 text-sm mb-6">
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Nombre</label>
+          <input id="usuarioNombre" class="border rounded px-2 py-1 w-full text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Email</label>
+          <input id="usuarioEmail" class="border rounded px-2 py-1 w-full text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-600 font-medium">Rol</label>
+          <select id="usuarioRol" class="border rounded px-2 py-1 w-full text-sm">
+            <option>ADMIN</option>
+            <option>CONTADOR</option>
+            <option>AUXILIAR</option>
+            <option>LECTURA</option>
+          </select>
+        </div>
+        <div class="flex items-end">
+          <button id="btnGuardarUsuario" type="button"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+            Guardar Usuario
+          </button>
+        </div>
+      </form>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">ID</th>
+              <th class="px-3 py-2 text-left">Nombre</th>
+              <th class="px-3 py-2 text-left">Email</th>
+              <th class="px-3 py-2 text-left">Rol</th>
+              <th class="px-3 py-2 text-left">Activo</th>
+            </tr>
+          </thead>
+          <tbody id="usuariosBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <!-- ============ VISTA: BITÁCORA / AUDITORÍA ============ -->
+    <section id="view-auditoria" class="card p-4 hidden">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Bitácora / Auditoría</h2>
+        </div>
+        <div class="flex gap-2 text-xs md:items-end">
+          <button id="btnRefrescarAudit"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded shadow">
+            Refrescar
+          </button>
+          <button id="btnExportarAudit"
+            class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-medium px-3 py-1.5 rounded shadow">
+            Descargar Excel
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border rounded-lg">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr>
+              <th class="px-3 py-2 text-left">Fecha/Hora</th>
+              <th class="px-3 py-2 text-left">Tabla</th>
+              <th class="px-3 py-2 text-left">Acción</th>
+              <th class="px-3 py-2 text-left">Ref ID</th>
+              <th class="px-3 py-2 text-left">Usuario</th>
+              <th class="px-3 py-2 text-left">Detalle</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody" class="bg-white divide-y divide-gray-200 text-xs md:text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =================== SCRIPT PRINCIPAL =================== -->
+  <script type="module">
+  // =================== CONFIGURACIÓN SUPABASE ===================
+  const SUPABASE_URL = "https://mnauqrivlkjxewukcyud.supabase.co";
+  const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1uYXVxcml2bGtqeGV3dWtjeXVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE2MDQwNzUsImV4cCI6MjA3NzE4MDA3NX0.MndfYrnlFkEA3jZam5zdou5H3a5NKD6h4T2dEF9R_mk";
+
+  // ============ DATOS GLOBALES EN MEMORIA ============
+  // mapa de cuentas: { [id]: {codigo, nombre} }
+  let mapCuentas = {};
+
+  let ultimoDiario = [];
+  let asientoDetalleAbierto = null;
+
+  let ultimoMayor = [];
+  let lineaMayorAbierta = null;
+
+  let ultimoERResumen = null;
+  let ultimoBalanceData = [];
+  let ultimoAudit = [];
+
+  // =================== UTILIDADES GENERALES ===================
+  function fmt(num) {
+    return Number(num || 0).toLocaleString("es-SV", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  function showView(id) {
+    document.querySelectorAll("main section").forEach(sec => sec.classList.add("hidden"));
+    document.getElementById(id).classList.remove("hidden");
+
+    document.querySelectorAll(".menu-btn").forEach(btn=>{
+      if(btn.dataset.target===id){
+        btn.classList.add("menu-btn-active");
+      } else {
+        btn.classList.remove("menu-btn-active");
+      }
+    });
+  }
+
+  // =================== CARGA DE CUENTAS PARA MAP Y SELECTS ===================
+  async function precargarCuentasMap() {
+    const resp = await fetch(
+      SUPABASE_URL + "/rest/v1/cuentas_contables?select=id,codigo,nombre,tipo&order=codigo.asc",
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: "Bearer " + SUPABASE_ANON_KEY
+        }
+      }
+    );
+
+    if (!resp.ok) {
+      console.error("Error precargando cuentas:", await resp.text());
+      return;
+    }
+
+    const cuentas = await resp.json();
+    mapCuentas = {};
+    cuentas.forEach(c => {
+      mapCuentas[c.id] = {
+        codigo: c.codigo,
+        nombre: c.nombre,
+        tipo: c.tipo,
+      };
+    });
+
+    // llenar el select del Mayor
+    const selMayor = document.getElementById("mayorCuentaId");
+    selMayor.innerHTML = `<option value="">Seleccione cuenta...</option>`;
+    cuentas.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c.id; // ID interno (clave primaria)
+      opt.textContent = `${c.codigo} - ${c.nombre} (${c.tipo})`;
+      selMayor.appendChild(opt);
+    });
+  }
+
+  // =================== CATALOGO DE CUENTAS ===================
+  async function cargarCuentas(filtro="") {
+    let url = new URL(SUPABASE_URL + "/rest/v1/cuentas_contables");
+    url.searchParams.set("select","id,codigo,nombre,tipo,subgrupo,estado,descripcion");
+    url.searchParams.set("order","codigo.asc");
+
+    if(filtro){
+        // búsqueda OR
+        url.searchParams.set("or",`(codigo.ilike.*${filtro}*,nombre.ilike.*${filtro}*)`);
+    }
+
+    const resp = await fetch(url.toString(),{
+      headers:{
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: "Bearer "+SUPABASE_ANON_KEY
+      }
+    });
+    const data = await resp.json();
+
+    const body = document.getElementById("cuentasBody");
+    body.innerHTML = "";
+    data.forEach(c=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td class="px-3 py-2 font-mono text-[11px] md:text-xs">${c.codigo}</td>
+        <td class="px-3 py-2">${c.nombre}</td>
+        <td class="px-3 py-2">${c.tipo}</td>
+        <td class="px-3 py-2">${c.subgrupo||""}</td>
+        <td class="px-3 py-2">${c.estado}</td>
+        <td class="px-3 py-2 text-right">
+          <button class="text-indigo-600 underline text-[11px]" onclick="editarCuenta(${c.id})">Editar</button>
+        </td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  function limpiarFormCuenta() {
+    document.getElementById("cuentaId").value = "";
+    document.getElementById("cuentaCodigo").value = "";
+    document.getElementById("cuentaNombre").value = "";
+    document.getElementById("cuentaTipo").value = "ACTIVO";
+    document.getElementById("cuentaSubgrupo").value = "";
+    document.getElementById("cuentaEstado").value = "ACTIVA";
+    document.getElementById("cuentaDesc").value = "";
+  }
+
+  function nuevaCuenta() {
+    limpiarFormCuenta();
+    document.getElementById("formCuentaTitulo").textContent = "Nueva Cuenta";
+    document.getElementById("formCuentaWrapper").classList.remove("hidden");
+  }
+
+  async function editarCuenta(id){
+    const resp = await fetch(
+      SUPABASE_URL + "/rest/v1/cuentas_contables?id=eq."+id+"&select=*",
+      {
+        headers:{
+          apikey: SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY
+        }
+      }
+    );
+    const rows=await resp.json();
+    const c=rows[0];
+    if(!c) return;
+    document.getElementById("formCuentaTitulo").textContent = "Editar Cuenta";
+    document.getElementById("cuentaId").value = c.id;
+    document.getElementById("cuentaCodigo").value = c.codigo;
+    document.getElementById("cuentaNombre").value = c.nombre;
+    document.getElementById("cuentaTipo").value = c.tipo;
+    document.getElementById("cuentaSubgrupo").value = c.subgrupo||"";
+    document.getElementById("cuentaEstado").value = c.estado;
+    document.getElementById("cuentaDesc").value = c.descripcion||"";
+
+    document.getElementById("formCuentaWrapper").classList.remove("hidden");
+  }
+
+  async function guardarCuenta(evt){
+    evt.preventDefault();
+    const id = document.getElementById("cuentaId").value.trim();
+    const payload = {
+      codigo: document.getElementById("cuentaCodigo").value.trim(),
+      nombre: document.getElementById("cuentaNombre").value.trim(),
+      tipo: document.getElementById("cuentaTipo").value.trim(),
+      subgrupo: document.getElementById("cuentaSubgrupo").value.trim() || null,
+      estado: document.getElementById("cuentaEstado").value.trim(),
+      descripcion: document.getElementById("cuentaDesc").value.trim() || null
+    };
+
+    let method="POST";
+    let url=SUPABASE_URL + "/rest/v1/cuentas_contables";
+    if(id){
+      method="PATCH";
+      url+= "?id=eq."+id;
+    }
+
+    const resp = await fetch(url,{
+      method,
+      headers:{
+        apikey: SUPABASE_ANON_KEY,
+        Authorization:"Bearer "+SUPABASE_ANON_KEY,
+        "Content-Type":"application/json",
+        Prefer:"return=representation"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if(!resp.ok){
+      alert("Error al guardar la cuenta:\n"+(await resp.text()));
+      return;
+    }
+
+    document.getElementById("formCuentaWrapper").classList.add("hidden");
+    await precargarCuentasMap(); // refrescar mapa y selects
+    await cargarCuentas();
+  }
+
+  // =================== ASIENTOS ===================
+  // 1) Agregar una fila nueva al asiento con select de cuentas
+  function addLineaAsientoRow() {
+    const tbody = document.getElementById("lineasAsientoBody");
+    const tr = document.createElement("tr");
+
+    // construir las opciones del select de cuentas usando mapCuentas
+    // ordenarlas por codigo para que sea amigable
+    const cuentasOrdenadas = Object.entries(mapCuentas)
+      .map(([id,info]) => ({ id, ...info }))
+      .sort((a,b)=> a.codigo.localeCompare(b.codigo));
+
+    const opcionesHTML = cuentasOrdenadas.map(c => {
+      return `<option value="${c.id}">${c.codigo} - ${c.nombre}</option>`;
+    }).join("");
+
+    tr.innerHTML = `
+      <td class="px-2 py-1">
+        <select class="lineaCuentaSel border rounded px-2 py-1 w-40 text-[11px]">
+          <option value="">Seleccione...</option>
+          ${opcionesHTML}
+        </select>
+      </td>
+      <td class="px-2 py-1">
+        <input class="lineaDetalle border rounded px-2 py-1 w-full text-[11px]" placeholder="Detalle..." />
+      </td>
+      <td class="px-2 py-1 text-right">
+        <input class="lineaDebito border rounded px-2 py-1 w-24 text-right text-[11px]" value="0.00" />
+      </td>
+      <td class="px-2 py-1 text-right">
+        <input class="lineaCredito border rounded px-2 py-1 w-24 text-right text-[11px]" value="0.00" />
+      </td>
+      <td class="px-2 py-1 text-right">
+        <button class="text-red-600 underline text-[11px]"
+          onclick="this.closest('tr').remove();calcTotalesAsiento();">Quitar</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+    calcTotalesAsiento();
+  }
+
+  function calcTotalesAsiento(){
+    let deb=0, cre=0;
+    document.querySelectorAll("#lineasAsientoBody tr").forEach(tr=>{
+      const d = parseFloat(tr.querySelector(".lineaDebito").value||"0");
+      const c = parseFloat(tr.querySelector(".lineaCredito").value||"0");
+      deb += d;
+      cre += c;
+    });
+    document.getElementById("totalDebito").textContent = fmt(deb);
+    document.getElementById("totalCredito").textContent = fmt(cre);
+  }
+
+  async function guardarAsiento(evt){
+    evt.preventDefault();
+    const fecha = document.getElementById("asientoFecha").value;
+    const desc  = document.getElementById("asientoDesc").value.trim();
+    const periodoId = document.getElementById("asientoPeriodoId").value.trim();
+
+    // leer líneas
+    let totalDeb=0,totalCre=0;
+    const lineas=[];
+    document.querySelectorAll("#lineasAsientoBody tr").forEach(tr=>{
+      const cuentaSel = tr.querySelector(".lineaCuentaSel");
+      const cuentaId  = cuentaSel ? cuentaSel.value.trim() : "";
+      const detalle   = tr.querySelector(".lineaDetalle").value.trim();
+      const deb       = parseFloat(tr.querySelector(".lineaDebito").value||"0");
+      const cre       = parseFloat(tr.querySelector(".lineaCredito").value||"0");
+
+      if(!cuentaId) return; // saltar filas sin cuenta
+      totalDeb += deb;
+      totalCre += cre;
+
+      lineas.push({
+        cuenta_id: Number(cuentaId),
+        detalle,
+        debito: deb,
+        credito: cre
+      });
+    });
+
+    if(lineas.length===0){
+      alert("Agrega al menos una línea con cuenta válida.");
+      return;
+    }
+
+    if(Math.abs(totalDeb-totalCre)>0.001){
+      alert("El asiento no cuadra. Debe = Haber.");
+      return;
+    }
+
+    // crear asiento
+    const numero_asiento = Date.now(); // correlativo simple
+
+    const asientoBody = {
+      numero_asiento,
+      fecha,
+      descripcion: desc,
+      periodo_id: Number(periodoId),
+      creado_por: "65055109-db14-4c0b-ad6e-4b3f54846f88", // <--- tu usuario fijo
+      estado: "POSTEADO"
+    };
+
+    const respAsiento = await fetch(
+      SUPABASE_URL + "/rest/v1/asientos",
+      {
+        method:"POST",
+        headers:{
+          apikey: SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY,
+          "Content-Type":"application/json",
+          Prefer:"return=representation"
+        },
+        body: JSON.stringify(asientoBody)
+      }
+    );
+
+    if(!respAsiento.ok){
+      alert("Error creando asiento:\n"+(await resp.text()));
+      return;
+    }
+
+    const [nuevoAsiento] = await respAsiento.json();
+    const asientoId = nuevoAsiento.id;
+
+    // insertar líneas del asiento
+    for(const ln of lineas){
+      const lineaResp = await fetch(
+        SUPABASE_URL + "/rest/v1/asiento_lineas",
+        {
+          method:"POST",
+          headers:{
+            apikey: SUPABASE_ANON_KEY,
+            Authorization:"Bearer "+SUPABASE_ANON_KEY,
+            "Content-Type":"application/json",
+            Prefer:"return=representation"
+          },
+          body: JSON.stringify({
+            asiento_id: asientoId,
+            cuenta_id: ln.cuenta_id,
+            detalle: ln.detalle || null,
+            debito: ln.debito,
+            credito: ln.credito
+          })
+        }
+      );
+      if(!lineaResp.ok){
+        alert("Error insertando línea:\n"+(await lineaResp.text()));
+        return;
+      }
+    }
+
+    // log en audit_log
+    await fetch(
+      SUPABASE_URL + "/rest/v1/audit_log",
+      {
+        method:"POST",
+        headers:{
+          apikey: SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY,
+          "Content-Type":"application/json",
+          Prefer:"return=representation"
+        },
+        body: JSON.stringify({
+          tabla: "asientos",
+          accion: "INSERT",
+          referencia_id: asientoId.toString(),
+          usuario_id: "65055109-db14-4c0b-ad6e-4b3f54846f88",
+          detalle: { descripcion: desc, fecha, totalDeb, totalCre }
+        })
+      }
+    );
+
+    alert("Asiento guardado con ID "+asientoId);
+
+    // limpiar form asiento
+    document.getElementById("formAsiento").reset();
+    document.getElementById("lineasAsientoBody").innerHTML="";
+    calcTotalesAsiento();
+  }
+
+  // =================== LIBRO DIARIO ===================
+  async function cargarDiario() {
+    const desde = document.getElementById("diarioDesde").value;
+    const hasta = document.getElementById("diarioHasta").value;
+
+    let url = new URL(SUPABASE_URL + "/rest/v1/asientos");
+    url.searchParams.set(
+      "select",
+      [
+        "id",
+        "numero_asiento",
+        "fecha",
+        "descripcion",
+        "estado",
+        "asiento_lineas(id,cuenta_id,detalle,debito,credito)"
+      ].join(",")
+    );
+    url.searchParams.set("order", "fecha.asc");
+    if (desde) {
+      url.searchParams.set("fecha", "gte." + desde);
+    }
+    if (hasta) {
+      url.searchParams.append("fecha", "lte." + hasta);
+    }
+
+    const resp = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: "Bearer " + SUPABASE_ANON_KEY,
+      },
+    });
+
+    const data = await resp.json();
+    ultimoDiario = data;
+    renderDiarioTabla(data);
+  }
+
+  function renderDiarioTabla(data) {
+    const body = document.getElementById("diarioBody");
+    body.innerHTML = "";
+    asientoDetalleAbierto = null;
+
+    data.forEach(a => {
+      // sumar débitos y créditos
+      let sumaDeb=0, sumaCre=0;
+      (a.asiento_lineas||[]).forEach(l=>{
+        sumaDeb += Number(l.debito||0);
+        sumaCre += Number(l.credito||0);
+      });
+
+      // fila principal
+      const tr = document.createElement("tr");
+      tr.setAttribute("data-asiento-id", a.id);
+      tr.innerHTML = `
+        <td class="px-3 py-2 font-mono text-[11px] md:text-xs align-top">${a.numero_asiento}</td>
+        <td class="px-3 py-2 align-top">${a.fecha}</td>
+        <td class="px-3 py-2 align-top">${a.descripcion}</td>
+        <td class="px-3 py-2 text-right align-top">${fmt(sumaDeb)}</td>
+        <td class="px-3 py-2 text-right align-top">${fmt(sumaCre)}</td>
+        <td class="px-3 py-2 text-right align-top">
+          <button
+            class="text-indigo-600 underline text-[11px]"
+            onclick="toggleDetalleAsiento(${a.id}, this)">
+            Ver detalle
+          </button>
+        </td>
+      `;
+      body.appendChild(tr);
+
+      // fila detalle (oculta)
+      const trDetalle = document.createElement("tr");
+      trDetalle.setAttribute("data-detalle-for", a.id);
+      trDetalle.classList.add("hidden");
+      trDetalle.innerHTML = `
+        <td colspan="6" class="bg-indigo-50 px-3 py-3 text-[11px] md:text-xs">
+          <div class="border border-indigo-200 bg-white rounded p-3 shadow-inner">
+            <div class="text-[11px] font-semibold text-indigo-900 mb-2">
+              Detalle del asiento ${a.numero_asiento}
+              <span class="text-gray-500 font-normal">
+                (${a.fecha})
+              </span>
+            </div>
+            <div class="text-[11px] text-gray-700 mb-2">
+              ${a.descripcion || ""}
+            </div>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-[11px] md:text-xs">
+                <thead class="bg-indigo-900 text-white uppercase tracking-wide">
+                  <tr>
+                    <th class="px-2 py-1 text-left">Cuenta</th>
+                    <th class="px-2 py-1 text-left">Descripción línea</th>
+                    <th class="px-2 py-1 text-right">Débito</th>
+                    <th class="px-2 py-1 text-right">Crédito</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${
+                    (a.asiento_lineas || [])
+                      .map(l => {
+                        const info = mapCuentas[l.cuenta_id];
+                        const cuentaLabel = info
+                          ? `${info.codigo} - ${info.nombre} (#${l.cuenta_id})`
+                          : `Cuenta ${l.cuenta_id}`;
+
+                        return `
+                          <tr class="border-b">
+                            <td class="px-2 py-1">${cuentaLabel}</td>
+                            <td class="px-2 py-1">${l.detalle || ""}</td>
+                            <td class="px-2 py-1 text-right">${fmt(l.debito)}</td>
+                            <td class="px-2 py-1 text-right">${fmt(l.credito)}</td>
+                          </tr>
+                        `;
+                      })
+                      .join("")
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </td>
+      `;
+      body.appendChild(trDetalle);
+    });
+  }
+
+  window.toggleDetalleAsiento = function(asientoId, btnEl) {
+    const body = document.getElementById("diarioBody");
+    const currentlyOpen = asientoDetalleAbierto;
+
+    // cerrar el que estaba abierto
+    if (currentlyOpen !== null) {
+      const oldDetailRow = body.querySelector(`tr[data-detalle-for="${currentlyOpen}"]`);
+      const oldBtn = body.querySelector(`tr[data-asiento-id="${currentlyOpen}"] button`);
+      if (oldDetailRow) {
+        oldDetailRow.classList.add("hidden");
+      }
+      if (oldBtn) {
+        oldBtn.textContent = "Ver detalle";
+      }
+      asientoDetalleAbierto = null;
+    }
+
+    // si tocaron el mismo, ya cerramos y terminamos
+    if (currentlyOpen === asientoId) return;
+
+    // abrir el nuevo
+    const newDetailRow = body.querySelector(`tr[data-detalle-for="${asientoId}"]`);
+    if (newDetailRow) {
+      newDetailRow.classList.remove("hidden");
+      asientoDetalleAbierto = asientoId;
+    }
+    if (btnEl) {
+      btnEl.textContent = "Ocultar";
+    }
+  };
+
+  function exportarDiarioExcel() {
+    if (!ultimoDiario || ultimoDiario.length === 0) {
+      alert("No hay datos del Diario para exportar.");
+      return;
+    }
+
+    const rowsExcel = [];
+    ultimoDiario.forEach(a => {
+      let sumaDeb = 0;
+      let sumaCre = 0;
+      (a.asiento_lineas || []).forEach(l => {
+        sumaDeb += Number(l.debito || 0);
+        sumaCre += Number(l.credito || 0);
+      });
+
+      rowsExcel.push({
+        Numero_Asiento: a.numero_asiento,
+        Fecha: a.fecha,
+        Descripcion: a.descripcion,
+        Debito: sumaDeb,
+        Credito: sumaCre,
+        Estado: a.estado,
+      });
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rowsExcel);
+    XLSX.utils.book_append_sheet(wb, ws, "Diario");
+    XLSX.writeFile(wb, "libro_diario.xlsx");
+  }
+
+  // =================== LIBRO MAYOR ===================
+  // =================== LIBRO MAYOR ===================
+// 1. Consultar las líneas de una cuenta, filtrar por fecha en el cliente,
+//    ordenar por fecha+id y calcular saldo acumulado.
+async function cargarMayor() {
+  const cuentaId = document.getElementById("mayorCuentaId").value.trim();
+  const desde    = document.getElementById("mayorDesde").value;
+  const hasta    = document.getElementById("mayorHasta").value;
+
+  if (!cuentaId) {
+    alert("Seleccione una cuenta.");
+    return;
+  }
+
+  // Traemos todas las líneas de esa cuenta con el asiento relacionado.
+  // Luego nosotros filtramos y ordenamos.
+  const url = new URL(SUPABASE_URL + "/rest/v1/asiento_lineas");
+  url.searchParams.set(
+    "select",
+    [
+      "id",
+      "cuenta_id",
+      "detalle",
+      "debito",
+      "credito",
+      "asientos(id,numero_asiento,fecha,descripcion)"
+    ].join(",")
+  );
+  url.searchParams.set("cuenta_id", "eq." + cuentaId);
+  // no aplicamos fecha aquí porque filtramos en JS
+  url.searchParams.set("order", "id.asc");
+
+  const resp = await fetch(url, {
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: "Bearer " + SUPABASE_ANON_KEY
+    }
+  });
+
+  if (!resp.ok) {
+    console.error("Error cargando mayor:", await resp.text());
+    alert("Error cargando el libro mayor.");
+    return;
+  }
+
+  const raw = await resp.json();
+
+  // 1. Filtrar por rango de fechas en el navegador.
+  //    asientos.fecha viene como 'YYYY-MM-DD'
+  const filtrado = raw.filter(r => {
+    const f = r.asientos?.fecha;
+    if (!f) return false;
+    if (desde && f < desde) return false;
+    if (hasta && f > hasta) return false;
+    return true;
+  });
+
+  // 2. Ordenar por fecha y luego por id de línea, para que el saldo acumulado tenga sentido
+  filtrado.sort((a,b) => {
+    const fa = a.asientos?.fecha || '';
+    const fb = b.asientos?.fecha || '';
+    if (fa < fb) return -1;
+    if (fa > fb) return  1;
+    // misma fecha → ordenar por id de línea
+    return a.id - b.id;
+  });
+
+  // Guardamos global para Excel
+  ultimoMayor = filtrado;
+
+  // Render
+  renderMayorTabla(filtrado, cuentaId);
+}
+
+
+// 2. Pintar la tabla del Mayor (filas principales + fila detalle oculta)
+//    y calcular SALDO ACUMULADO segun tipo de cuenta.
+function renderMayorTabla(rows, cuentaIdActual) {
+  const body = document.getElementById("mayorBody");
+  body.innerHTML = "";
+  lineaMayorAbierta = null;
+
+  // Detectar el tipo de la cuenta seleccionada, usando mapCuentas precargado.
+  // mapCuentas[ID] = { codigo, nombre, tipo }
+  const tipoCuenta = mapCuentas[cuentaIdActual]
+    ? mapCuentas[cuentaIdActual].tipo
+    : "ACTIVO";
+
+  // Función para actualizar el saldo acumulado siguiendo reglas contables:
+  //   ACTIVO / GASTO / COSTO → saldo += (debito - credito)
+  //   PASIVO / PATRIMONIO / INGRESO → saldo += (credito - debito)
+  let saldoAcum = 0;
+  function aplicaMovimiento(deb, cre) {
+    if (["ACTIVO","GASTO","COSTO"].includes(tipoCuenta)) {
+      saldoAcum += (deb - cre);
+    } else {
+      // PASIVO, PATRIMONIO, INGRESO
+      saldoAcum += (cre - deb);
+    }
+    return saldoAcum;
+  }
+
+  rows.forEach(l => {
+    const deb = Number(l.debito || 0);
+    const cre = Number(l.credito || 0);
+    const saldoDespues = aplicaMovimiento(deb, cre);
+
+    // fila principal
+    const tr = document.createElement("tr");
+    tr.setAttribute("data-linea-id", l.id);
+
+    tr.innerHTML = `
+      <td class="px-3 py-2 align-top">${l.asientos.fecha}</td>
+      <td class="px-3 py-2 align-top font-mono text-[11px] md:text-xs">${l.asientos.numero_asiento}</td>
+      <td class="px-3 py-2 align-top">${l.detalle || l.asientos.descripcion || ""}</td>
+      <td class="px-3 py-2 text-right align-top">${fmt(deb)}</td>
+      <td class="px-3 py-2 text-right align-top">${fmt(cre)}</td>
+      <td class="px-3 py-2 text-right align-top font-semibold">${fmt(saldoDespues)}</td>
+      <td class="px-3 py-2 text-right align-top">
+        <button
+          class="text-indigo-600 underline text-[11px]"
+          onclick="toggleDetalleMayor(${l.id}, ${l.asientos.id}, this)">
+          Ver detalle
+        </button>
+      </td>
+    `;
+    body.appendChild(tr);
+
+    // fila detalle (oculta al inicio)
+    const trDetalle = document.createElement("tr");
+    trDetalle.setAttribute("data-detalle-linea", l.id);
+    trDetalle.classList.add("hidden");
+    trDetalle.innerHTML = `
+      <td colspan="7" class="bg-indigo-50 px-3 py-3 text-[11px] md:text-xs">
+        <div class="border border-indigo-200 bg-white rounded p-3 shadow-inner">
+          <div class="text-[11px] font-semibold text-indigo-900 mb-2">
+            Detalle del asiento ${l.asientos.numero_asiento}
+            <span class="text-gray-500 font-normal">
+              (${l.asientos.fecha})
+            </span>
+          </div>
+          <div class="text-[11px] text-gray-700 mb-2">
+            ${l.asientos.descripcion || ""}
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-[11px] md:text-xs">
+              <thead class="bg-indigo-900 text-white uppercase tracking-wide">
+                <tr>
+                  <th class="px-2 py-1 text-left">Cuenta</th>
+                  <th class="px-2 py-1 text-left">Descripción línea</th>
+                  <th class="px-2 py-1 text-right">Débito</th>
+                  <th class="px-2 py-1 text-right">Crédito</th>
+                </tr>
+              </thead>
+              <tbody id="detalleMayorBody-${l.id}">
+                <tr><td colspan="4" class="px-2 py-2 text-gray-500">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </td>
+    `;
+    body.appendChild(trDetalle);
+  });
+}
+
+
+// 3. Abre/cierra el detalle debajo de la fila (como en el Diario),
+//    y carga TODAS las líneas del asiento (todas las cuentas que tocaron ese asiento).
+window.toggleDetalleMayor = async function(lineaId, asientoId, btnEl) {
+  const body = document.getElementById("mayorBody");
+  const currentlyOpen = lineaMayorAbierta;
+
+  // cerrar detalle actualmente abierto (si hay)
+  if (currentlyOpen !== null) {
+    const oldDetail = body.querySelector(`tr[data-detalle-linea="${currentlyOpen}"]`);
+    const oldBtn = body.querySelector(`tr[data-linea-id="${currentlyOpen}"] button`);
+    if (oldDetail) oldDetail.classList.add("hidden");
+    if (oldBtn) oldBtn.textContent = "Ver detalle";
+    lineaMayorAbierta = null;
+  }
+
+  // si tocaste el mismo, ya quedó cerrado y nos vamos
+  if (currentlyOpen === lineaId) return;
+
+  // abrir el nuevo
+  const newDetail = body.querySelector(`tr[data-detalle-linea="${lineaId}"]`);
+  if (newDetail) {
+    newDetail.classList.remove("hidden");
+    lineaMayorAbierta = lineaId;
+  }
+  if (btnEl) {
+    btnEl.textContent = "Ocultar";
+  }
+
+  // ahora pedimos TODAS las líneas de ese asiento,
+  // para mostrarlas en la mini tabla detalle
+  const url = new URL(SUPABASE_URL + "/rest/v1/asiento_lineas");
+  url.searchParams.set(
+    "select",
+    "cuenta_id,detalle,debito,credito"
+  );
+  url.searchParams.set("asiento_id", "eq." + asientoId);
+  url.searchParams.set("order","id.asc");
+
+  const resp = await fetch(url, {
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: "Bearer " + SUPABASE_ANON_KEY
+    }
+  });
+  const lineasAsiento = await resp.json();
+
+  const detalleTbody = document.getElementById(`detalleMayorBody-${lineaId}`);
+  if (!detalleTbody) return;
+
+  detalleTbody.innerHTML = "";
+  lineasAsiento.forEach(l => {
+    const info = mapCuentas[l.cuenta_id];
+    const cuentaLabel = info
+      ? `${info.codigo} - ${info.nombre} (#${l.cuenta_id})`
+      : `Cuenta ${l.cuenta_id}`;
+
+    const tr = document.createElement("tr");
+    tr.className = "border-b";
+    tr.innerHTML = `
+      <td class="px-2 py-1">${cuentaLabel}</td>
+      <td class="px-2 py-1">${l.detalle || ""}</td>
+      <td class="px-2 py-1 text-right">${fmt(l.debito)}</td>
+      <td class="px-2 py-1 text-right">${fmt(l.credito)}</td>
+    `;
+    detalleTbody.appendChild(tr);
+  });
+};
+
+
+  function exportarMayorExcel() {
+    if (!ultimoMayor || ultimoMayor.length === 0) {
+      alert("No hay datos del Mayor para exportar.");
+      return;
+    }
+    const rowsExcel = [];
+    let saldoAcum = 0;
+    ultimoMayor.forEach(l => {
+      const deb = Number(l.debito || 0);
+      const cre = Number(l.credito || 0);
+      saldoAcum += deb;
+      saldoAcum -= cre;
+      rowsExcel.push({
+        Fecha: l.asientos.fecha,
+        Numero_Asiento: l.asientos.numero_asiento,
+        Detalle: l.detalle || l.asientos.descripcion || "",
+        Debe: deb,
+        Haber: cre,
+        Saldo_Acumulado: saldoAcum,
+      });
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rowsExcel);
+    XLSX.utils.book_append_sheet(wb, ws, "Mayor");
+    XLSX.writeFile(wb, "libro_mayor.xlsx");
+  }
+
+  // =================== ESTADO DE RESULTADOS ===================
+  async function fetchEstadoResultados(desde, hasta) {
+    const url = new URL(SUPABASE_URL + "/rest/v1/vw_estado_resultados");
+    url.searchParams.set("select","*");
+    url.searchParams.set("fecha","gte."+desde);
+    url.searchParams.append("fecha","lte."+hasta);
+
+    const resp = await fetch(url.toString(),{
+      headers:{
+        apikey: SUPABASE_ANON_KEY,
+        Authorization:"Bearer "+SUPABASE_ANON_KEY
+      }
+    });
+
+    const data = await resp.json();
+    return data;
+  }
+
+  function resumirEstadoResultados(rows){
+    let totalIngresos=0;
+    let totalCostos=0;
+    let totalGastos=0;
+    let totalBruta=0;
+    let totalNeta=0;
+
+    rows.forEach(r=>{
+      totalIngresos += Number(r.ingresos||0);
+      totalCostos   += Number(r.costos||0);
+      totalGastos   += Number(r.gastos||0);
+      totalBruta    += Number(r.utilidad_bruta||0);
+      totalNeta     += Number(r.utilidad_neta||0);
+    });
+
+    return {
+      totalIngresos,
+      totalCostos,
+      totalGastos,
+      totalBruta,
+      totalNeta
+    };
+  }
+
+  function renderEstadoResultadosTabla(resumen){
+    document.getElementById("erIngresos").textContent = fmt(resumen.totalIngresos);
+    document.getElementById("erEgresos").textContent  = fmt(resumen.totalCostos + resumen.totalGastos);
+    document.getElementById("erUtilidad").textContent = fmt(resumen.totalNeta);
+
+    const tbody = document.getElementById("erBody");
+    const tfoot = document.getElementById("erTotales");
+    tbody.innerHTML="";
+    tfoot.innerHTML="";
+
+    const filas=[
+      {label:"Ingresos", val: resumen.totalIngresos},
+      {label:"Costos", val: resumen.totalCostos},
+      {label:"Gastos", val: resumen.totalGastos},
+      {label:"Utilidad Bruta", val: resumen.totalBruta},
+      {label:"Utilidad Neta", val: resumen.totalNeta}
+    ];
+
+    filas.forEach(f=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td class="px-3 py-2 text-gray-800">${f.label}</td>
+        <td class="px-3 py-2 text-right text-gray-900 font-medium">${fmt(f.val)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tfoot.innerHTML=`
+      <tr class="bg-yellow-50 border-t border-gray-300">
+        <td class="px-3 py-2 font-semibold text-gray-800">
+          Resultado del periodo
+        </td>
+        <td class="px-3 py-2 text-right font-semibold text-gray-800">
+          ${fmt(resumen.totalNeta)}
+        </td>
+      </tr>
+    `;
+  }
+
+  async function generarResultados(){
+    const desde=document.getElementById("erDesde").value;
+    const hasta=document.getElementById("erHasta").value;
+    if(!desde||!hasta){
+      alert("Seleccione rango de fechas.");
+      return;
+    }
+    const rows = await fetchEstadoResultados(desde,hasta);
+    const resumen = resumirEstadoResultados(rows);
+    ultimoERResumen=resumen;
+    renderEstadoResultadosTabla(resumen);
+  }
+
+  function exportarResultadosExcel(){
+    if(!ultimoERResumen){
+      alert("Primero calcular Estado de Resultados.");
+      return;
+    }
+    const data = [
+      { Concepto:"Ingresos", Monto: ultimoERResumen.totalIngresos },
+      { Concepto:"Costos", Monto: ultimoERResumen.totalCostos },
+      { Concepto:"Gastos", Monto: ultimoERResumen.totalGastos },
+      { Concepto:"Utilidad Bruta", Monto: ultimoERResumen.totalBruta },
+      { Concepto:"Utilidad Neta", Monto: ultimoERResumen.totalNeta }
+    ];
+    const wb=XLSX.utils.book_new();
+    const ws=XLSX.utils.json_to_sheet(data);
+    XLSX.utils.book_append_sheet(wb,ws,"EstadoResultados");
+    XLSX.writeFile(wb,"estado_resultados.xlsx");
+  }
+
+  // =================== BALANCE GENERAL ===================
+  async function fetchBalanceAlCorte(fechaCorte){
+    const resp = await fetch(
+      SUPABASE_URL + "/rest/v1/rpc/fn_saldos_al_corte",
+      {
+        method:"POST",
+        headers:{
+          apikey: SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY,
+          "Content-Type":"application/json"
+        },
+        body: JSON.stringify({ fecha_corte: fechaCorte })
+      }
+    );
+    const data = await resp.json();
+    return data.filter(r=>["ACTIVO","PASIVO","PATRIMONIO"].includes(r.tipo));
+  }
+
+  function renderBalanceTabla(rows){
+    const tbody=document.getElementById("balanceBody");
+    const tfoot=document.getElementById("balanceTotales");
+    tbody.innerHTML="";
+    tfoot.innerHTML="";
+
+    let totalActivo=0;
+    let totalPasivo=0;
+    let totalPatrimonio=0;
+
+    rows.sort((a,b)=>{
+      const rank=t=>t==="ACTIVO"?1:t==="PASIVO"?2:t==="PATRIMONIO"?3:4;
+      if(rank(a.tipo)!==rank(b.tipo)) return rank(a.tipo)-rank(b.tipo);
+      return a.codigo.localeCompare(b.codigo);
+    });
+
+    rows.forEach(r=>{
+      if(r.tipo==="ACTIVO") totalActivo+=Number(r.saldo||0);
+      if(r.tipo==="PASIVO") totalPasivo+=Number(r.saldo||0);
+      if(r.tipo==="PATRIMONIO") totalPatrimonio+=Number(r.saldo||0);
+
+      let badgeClass="badge";
+      if(r.tipo==="ACTIVO") badgeClass+=" badge-activo";
+      else if(r.tipo==="PASIVO") badgeClass+=" badge-pasivo";
+      else if(r.tipo==="PATRIMONIO") badgeClass+=" badge-patrimonio";
+
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td class="px-3 py-2 font-mono text-[11px] md:text-xs text-gray-800">${r.codigo}</td>
+        <td class="px-3 py-2 text-gray-800">${r.nombre}</td>
+        <td class="px-3 py-2"><span class="${badgeClass}">${r.tipo}</span></td>
+        <td class="px-3 py-2 text-right text-gray-900 font-medium">${fmt(r.saldo)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    const totalPP = totalPasivo + totalPatrimonio;
+
+    tfoot.innerHTML=`
+      <tr class="border-t border-gray-300">
+        <td class="px-3 py-2 font-semibold text-gray-700" colspan="3">TOTAL ACTIVO</td>
+        <td class="px-3 py-2 text-right font-semibold text-gray-900">${fmt(totalActivo)}</td>
+      </tr>
+      <tr>
+        <td class="px-3 py-2 font-semibold text-gray-700" colspan="3">TOTAL PASIVO</td>
+        <td class="px-3 py-2 text-right font-semibold text-gray-900">${fmt(totalPasivo)}</td>
+      </tr>
+      <tr>
+        <td class="px-3 py-2 font-semibold text-gray-700" colspan="3">TOTAL PATRIMONIO</td>
+        <td class="px-3 py-2 text-right font-semibold text-gray-900">${fmt(totalPatrimonio)}</td>
+      </tr>
+      <tr class="bg-yellow-50">
+        <td class="px-3 py-2 font-semibold text-gray-800" colspan="3">PASIVO + PATRIMONIO</td>
+        <td class="px-3 py-2 text-right font-semibold text-gray-800">${fmt(totalPP)}</td>
+      </tr>
+    `;
+
+    document.getElementById("balTotalActivo").textContent = fmt(totalActivo);
+    document.getElementById("balTotalPasivo").textContent = fmt(totalPasivo);
+    document.getElementById("balTotalPatrimonio").textContent = fmt(totalPatrimonio);
+
+    ultimoBalanceData=rows;
+  }
+
+  async function generarBalance(){
+    const fecha = document.getElementById("balanceFechaCorte").value;
+    if(!fecha){
+      alert("Seleccione fecha de corte.");
+      return;
+    }
+    const rows=await fetchBalanceAlCorte(fecha);
+    renderBalanceTabla(rows);
+  }
+
+  function exportarBalanceExcel(){
+    if(!ultimoBalanceData || ultimoBalanceData.length===0){
+      alert("Primero calcular Balance.");
+      return;
+    }
+
+    const detalle = ultimoBalanceData.map(r=>({
+      Codigo:r.codigo,
+      Cuenta:r.nombre,
+      Tipo:r.tipo,
+      Saldo:Number(r.saldo||0)
+    }));
+
+    let totalActivo=0,totalPasivo=0,totalPatrimonio=0;
+    ultimoBalanceData.forEach(r=>{
+      if(r.tipo==="ACTIVO") totalActivo+=Number(r.saldo||0);
+      if(r.tipo==="PASIVO") totalPasivo+=Number(r.saldo||0);
+      if(r.tipo==="PATRIMONIO") totalPatrimonio+=Number(r.saldo||0);
+    });
+
+    const resumenSheetData = [
+      { Concepto:"TOTAL ACTIVO", Monto: totalActivo },
+      { Concepto:"TOTAL PASIVO", Monto: totalPasivo },
+      { Concepto:"TOTAL PATRIMONIO", Monto: totalPatrimonio },
+      { Concepto:"PASIVO + PATRIMONIO", Monto: totalPasivo+totalPatrimonio }
+    ];
+
+    const wb=XLSX.utils.book_new();
+    const wsDet=XLSX.utils.json_to_sheet(detalle);
+    const wsRes=XLSX.utils.json_to_sheet(resumenSheetData);
+    XLSX.utils.book_append_sheet(wb,wsDet,"Detalle Balance");
+    XLSX.utils.book_append_sheet(wb,wsRes,"Totales");
+    XLSX.writeFile(wb,"balance_general.xlsx");
+  }
+
+  // =================== PERIODOS ===================
+  async function cargarPeriodos(){
+    const resp=await fetch(
+      SUPABASE_URL + "/rest/v1/periodos_contables?select=*&order=anio.asc,mes.asc",
+      { headers:{ apikey:SUPABASE_ANON_KEY, Authorization:"Bearer "+SUPABASE_ANON_KEY } }
+    );
+    const data=await resp.json();
+    const body=document.getElementById("periodosBody");
+    body.innerHTML="";
+    data.forEach(p=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td class="px-3 py-2">${p.id}</td>
+        <td class="px-3 py-2">${p.anio}</td>
+        <td class="px-3 py-2">${p.mes}</td>
+        <td class="px-3 py-2">${p.estado}</td>
+        <td class="px-3 py-2">${p.cerrado_en||""}</td>
+        <td class="px-3 py-2">${p.cerrado_por||""}</td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  async function guardarPeriodo(){
+    const anio = document.getElementById("periodoAnio").value;
+    const mes  = document.getElementById("periodoMes").value;
+    const est  = document.getElementById("periodoEstado").value;
+
+    const resp = await fetch(
+      SUPABASE_URL + "/rest/v1/periodos_contables",
+      {
+        method:"POST",
+        headers:{
+          apikey: SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY,
+          "Content-Type":"application/json",
+          Prefer:"return=representation"
+        },
+        body: JSON.stringify({
+          anio: Number(anio),
+          mes: Number(mes),
+          estado: est
+        })
+      }
+    );
+    if(!resp.ok){
+      alert("Error guardando periodo:\n"+(await resp.text()));
+      return;
+    }
+    await cargarPeriodos();
+    alert("Período guardado.");
+  }
+
+  // =================== USUARIOS ===================
+  async function cargarUsuarios(){
+    const resp=await fetch(
+      SUPABASE_URL + "/rest/v1/usuarios?select=*",
+      { headers:{ apikey:SUPABASE_ANON_KEY, Authorization:"Bearer "+SUPABASE_ANON_KEY } }
+    );
+    const data=await resp.json();
+    const body=document.getElementById("usuariosBody");
+    body.innerHTML="";
+    data.forEach(u=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td class="px-3 py-2 font-mono text-[11px] md:text-xs">${u.id}</td>
+        <td class="px-3 py-2">${u.nombre}</td>
+        <td class="px-3 py-2">${u.email}</td>
+        <td class="px-3 py-2">${u.rol}</td>
+        <td class="px-3 py-2">${u.activo ? "Sí" : "No"}</td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  async function guardarUsuario(){
+    const nombre=document.getElementById("usuarioNombre").value.trim();
+    const email =document.getElementById("usuarioEmail").value.trim();
+    const rol   =document.getElementById("usuarioRol").value.trim();
+
+    if(!nombre||!email){
+      alert("Nombre y email son obligatorios");
+      return;
+    }
+
+    const resp=await fetch(
+      SUPABASE_URL + "/rest/v1/usuarios",
+      {
+        method:"POST",
+        headers:{
+          apikey:SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY,
+          "Content-Type":"application/json",
+          Prefer:"return=representation"
+        },
+        body:JSON.stringify({
+          nombre,
+          email,
+          rol,
+          activo:true
+        })
+      }
+    );
+    if(!resp.ok){
+      alert("Error guardando usuario:\n"+(await resp.text()));
+      return;
+    }
+    await cargarUsuarios();
+    alert("Usuario guardado.");
+  }
+
+  // =================== AUDITORIA ===================
+  async function cargarAudit(){
+    const resp=await fetch(
+      SUPABASE_URL + "/rest/v1/audit_log?select=*&order=timestamp.desc&limit=100",
+      {
+        headers:{
+          apikey:SUPABASE_ANON_KEY,
+          Authorization:"Bearer "+SUPABASE_ANON_KEY
+        }
+      }
+    );
+    const data=await resp.json();
+    ultimoAudit=data;
+
+    const body=document.getElementById("auditBody");
+    body.innerHTML="";
+    data.forEach(a=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td class="px-3 py-2">${a.timestamp}</td>
+        <td class="px-3 py-2">${a.tabla}</td>
+        <td class="px-3 py-2">${a.accion}</td>
+        <td class="px-3 py-2">${a.referencia_id||""}</td>
+        <td class="px-3 py-2">${a.usuario_id||""}</td>
+        <td class="px-3 py-2 text-[11px] break-all">${JSON.stringify(a.detalle)||""}</td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  function exportarAuditExcel(){
+    if(!ultimoAudit||ultimoAudit.length===0){
+      alert("No hay bitácora para exportar.");
+      return;
+    }
+    const rowsExcel = ultimoAudit.map(a=>({
+      Timestamp:a.timestamp,
+      Tabla:a.tabla,
+      Accion:a.accion,
+      Ref:a.referencia_id,
+      Usuario:a.usuario_id,
+      Detalle:JSON.stringify(a.detalle)
+    }));
+    const wb=XLSX.utils.book_new();
+    const ws=XLSX.utils.json_to_sheet(rowsExcel);
+    XLSX.utils.book_append_sheet(wb,ws,"Audit");
+    XLSX.writeFile(wb,"auditoria.xlsx");
+  }
+
+  // =================== EVENTOS / INIT ===================
+
+  // Navegación por vistas
+  document.querySelectorAll(".menu-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const target=btn.dataset.target;
+      showView(target);
+
+      if(target==="view-catalogo"){ cargarCuentas(); }
+      if(target==="view-diario"){ /* no auto */ }
+      if(target==="view-mayor"){ /* no auto */ }
+      if(target==="view-resultados"){ /* no auto */ }
+      if(target==="view-balance"){ /* no auto */ }
+      if(target==="view-periodos"){ cargarPeriodos(); }
+      if(target==="view-usuarios"){ cargarUsuarios(); }
+      if(target==="view-auditoria"){ cargarAudit(); }
+    });
+  });
+
+  // catálogo
+  document.getElementById("btnNuevaCuenta").addEventListener("click", nuevaCuenta);
+  document.getElementById("btnCancelarCuenta").addEventListener("click", ()=>{
+    document.getElementById("formCuentaWrapper").classList.add("hidden");
+  });
+  document.getElementById("buscarCuentaInput").addEventListener("input",(e)=>{
+    cargarCuentas(e.target.value.trim());
+  });
+  document.getElementById("formCuenta").addEventListener("submit", guardarCuenta);
+
+  // asientos
+  document.getElementById("btnAgregarLinea").addEventListener("click", addLineaAsientoRow);
+  document.getElementById("lineasAsientoBody").addEventListener("input", e=>{
+    if(e.target.classList.contains("lineaDebito")||e.target.classList.contains("lineaCredito")){
+      calcTotalesAsiento();
+    }
+  });
+  document.getElementById("formAsiento").addEventListener("submit", guardarAsiento);
+  document.getElementById("btnLimpiarAsiento").addEventListener("click",()=>{
+    document.getElementById("formAsiento").reset();
+    document.getElementById("lineasAsientoBody").innerHTML="";
+    calcTotalesAsiento();
+  });
+
+  // diario
+  document.getElementById("btnFiltrarDiario").addEventListener("click", cargarDiario);
+  document.getElementById("btnExportarDiario").addEventListener("click", exportarDiarioExcel);
+
+  // mayor
+  document.getElementById("btnFiltrarMayor").addEventListener("click", cargarMayor);
+  document.getElementById("btnExportarMayor").addEventListener("click", exportarMayorExcel);
+
+  // estado resultados
+  document.getElementById("btnCalcularResultados").addEventListener("click", generarResultados);
+  document.getElementById("btnExportarResultados").addEventListener("click", exportarResultadosExcel);
+
+  // balance
+  document.getElementById("btnCalcularBalance").addEventListener("click", generarBalance);
+  document.getElementById("btnExportarBalance").addEventListener("click", exportarBalanceExcel);
+
+  // periodos
+  document.getElementById("btnGuardarPeriodo").addEventListener("click", guardarPeriodo);
+
+  // usuarios
+  document.getElementById("btnGuardarUsuario").addEventListener("click", guardarUsuario);
+
+  // auditoria
+  document.getElementById("btnRefrescarAudit").addEventListener("click", cargarAudit);
+  document.getElementById("btnExportarAudit").addEventListener("click", exportarAuditExcel);
+
+  // Valores iniciales útiles
+  document.getElementById("diarioDesde").value = "2025-10-01";
+  document.getElementById("diarioHasta").value = "2025-10-31";
+
+  document.getElementById("mayorDesde").value = "2025-10-01";
+  document.getElementById("mayorHasta").value = "2025-10-31";
+
+  document.getElementById("erDesde").value = "2025-10-01";
+  document.getElementById("erHasta").value = "2025-10-31";
+
+  document.getElementById("balanceFechaCorte").value = "2025-10-31";
+
+  // precargar catálogo en memoria (map cuentas) y luego mostrar vista inicial
+  await precargarCuentasMap();
+  showView("view-catalogo");
+  cargarCuentas();
+  </script>
+
+</body>
+</html>
